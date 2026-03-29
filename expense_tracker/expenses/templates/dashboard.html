@@ -1,0 +1,320 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4">
+  <div>
+    <h2 class="mb-1">Expense Dashboard</h2>
+    <p class="text-muted mb-0">Add, review, edit, and organize all your daily spending in one place.</p>
+  </div>
+  <div class="d-flex flex-column flex-sm-row gap-2">
+    <a
+      href="{% url 'export_expenses_csv' %}?q={{ filters.q|urlencode }}&category={{ filters.category|urlencode }}&start_date={{ filters.start_date|urlencode }}&end_date={{ filters.end_date|urlencode }}"
+      class="btn btn-outline-dark btn-lg"
+    >Export CSV</a>
+    <a
+      href="{% url 'export_expenses_pdf' %}?period={{ filters.period|urlencode }}&q={{ filters.q|urlencode }}&category={{ filters.category|urlencode }}&start_date={{ filters.start_date|urlencode }}&end_date={{ filters.end_date|urlencode }}"
+      class="btn btn-outline-dark btn-lg"
+    >Export PDF</a>
+    <a href="{% url 'add_expense' %}" class="btn btn-primary btn-lg">Add Expense</a>
+  </div>
+</div>
+
+<div class="hero-stats">
+  <div class="glass-panel stat-card">
+    <span class="stat-label">Total Expense</span>
+    <div class="stat-value">Rs. {{ total|floatformat:2 }}</div>
+  </div>
+  <div class="glass-panel stat-card">
+    <span class="stat-label">Entries</span>
+    <div class="stat-value">{{ expenses|length }}</div>
+  </div>
+</div>
+
+<div class="glass-panel p-3 p-md-4 mb-4 {% if budget_exceeded %}border border-danger-subtle{% endif %}">
+  <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-2 mb-3">
+    <div>
+      <h4 class="mb-1">Monthly Budget Status</h4>
+      <p class="text-muted mb-0">{{ current_month_label }} spending compared with your budget limit.</p>
+    </div>
+    <span class="badge {% if budget_exceeded %}text-bg-danger{% else %}text-bg-success{% endif %} px-3 py-2">
+      {% if budget_exceeded %}Budget Exceeded{% else %}Within Budget{% endif %}
+    </span>
+  </div>
+
+  <div class="row g-3 mb-3">
+    <div class="col-md-4">
+      <div class="border rounded-4 p-3 h-100">
+        <div class="text-muted small mb-1">Budget Limit</div>
+        <div class="fw-semibold fs-5">Rs. {{ budget_limit|floatformat:2 }}</div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="border rounded-4 p-3 h-100">
+        <div class="text-muted small mb-1">Spent This Month</div>
+        <div class="fw-semibold fs-5">Rs. {{ current_month_total|floatformat:2 }}</div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="border rounded-4 p-3 h-100">
+        <div class="text-muted small mb-1">{% if budget_exceeded %}Over Budget{% else %}Remaining{% endif %}</div>
+        <div class="fw-semibold fs-5 {% if budget_exceeded %}text-danger{% else %}text-success{% endif %}">
+          Rs. {{ budget_remaining|floatformat:2|cut:'-' }}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="progress mb-2" style="height: 16px; border-radius: 999px;">
+    <div
+      class="progress-bar {% if budget_exceeded %}bg-danger{% endif %}"
+      role="progressbar"
+      style="width: {{ budget_used_percent|floatformat:2 }}%; {% if not budget_exceeded %}background: linear-gradient(90deg, #198754, #20c997);{% endif %}"
+      aria-valuenow="{{ budget_used_percent|floatformat:0 }}"
+      aria-valuemin="0"
+      aria-valuemax="100"
+    ></div>
+  </div>
+
+  {% if budget_exceeded %}
+    <p class="text-danger mb-0">This month has crossed the budget limit. Consider reducing upcoming expenses.</p>
+  {% else %}
+    <p class="text-muted mb-0">You are currently using {{ budget_used_percent|floatformat:0 }}% of the monthly budget.</p>
+  {% endif %}
+</div>
+
+<div class="glass-panel p-3 p-md-4 mb-4">
+  <div class="d-flex flex-wrap gap-2 mb-3">
+    <a href="{% url 'dashboard' %}?period=today" class="btn {% if filters.period == 'today' %}btn-dark{% else %}btn-outline-dark{% endif %}">Today</a>
+    <a href="{% url 'dashboard' %}?period=week" class="btn {% if filters.period == 'week' %}btn-dark{% else %}btn-outline-dark{% endif %}">This Week</a>
+    <a href="{% url 'dashboard' %}?period=month" class="btn {% if filters.period == 'month' %}btn-dark{% else %}btn-outline-dark{% endif %}">This Month</a>
+    <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary">All Time</a>
+  </div>
+  <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-2 mb-3">
+    <h4 class="mb-0">Search And Filter</h4>
+    <a href="{% url 'dashboard' %}" class="btn btn-sm btn-outline-secondary">Clear Filters</a>
+  </div>
+
+  <form method="get" class="row g-3">
+    <div class="col-md-4">
+      <label for="id_q" class="form-label">Search Title</label>
+      <input
+        id="id_q"
+        type="text"
+        name="q"
+        class="form-control"
+        placeholder="Search by title"
+        value="{{ filters.q }}"
+      >
+    </div>
+
+    <div class="col-md-3">
+      <label for="id_category_filter" class="form-label">Category</label>
+      <select id="id_category_filter" name="category" class="form-select">
+        <option value="">All Categories</option>
+        {% for value, label in categories %}
+          <option value="{{ value }}" {% if filters.category == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="col-md-2">
+      <label for="id_start_date" class="form-label">From</label>
+      <input
+        id="id_start_date"
+        type="date"
+        name="start_date"
+        class="form-control"
+        value="{{ filters.start_date }}"
+      >
+    </div>
+
+    <div class="col-md-2">
+      <label for="id_end_date" class="form-label">To</label>
+      <input
+        id="id_end_date"
+        type="date"
+        name="end_date"
+        class="form-control"
+        value="{{ filters.end_date }}"
+      >
+    </div>
+
+    <div class="col-md-1 d-flex align-items-end">
+      <input type="hidden" name="period" value="{{ filters.period }}">
+      <button type="submit" class="btn btn-dark w-100">Go</button>
+    </div>
+  </form>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-lg-7">
+    <div class="glass-panel p-3 p-md-4 chart-card h-100">
+      <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-2 mb-3">
+        <h4 class="mb-0">Monthly Trend</h4>
+        <span class="text-muted">Based on the current filtered results</span>
+      </div>
+      {% if monthly_totals %}
+        <canvas id="monthlyTrendChart"></canvas>
+      {% else %}
+        <p class="text-muted mb-0">Monthly totals will appear here after you add expenses.</p>
+      {% endif %}
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="glass-panel p-3 p-md-4 chart-card h-100">
+      <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-2 mb-3">
+        <h4 class="mb-0">Category Breakdown</h4>
+        <span class="text-muted">Visual split of your spending</span>
+      </div>
+      {% if category_totals %}
+        <canvas id="categoryBreakdownChart"></canvas>
+      {% else %}
+        <p class="text-muted mb-0">Category totals will appear here after you add expenses.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="glass-panel p-3 p-md-4 h-100">
+      <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-2 mb-3">
+        <h4 class="mb-0">Recent Expenses</h4>
+        <span class="text-muted">{{ expenses|length }} result{{ expenses|length|pluralize }}</span>
+      </div>
+
+      {% if expenses %}
+        <div class="table-responsive">
+          <table class="table align-middle mb-0">
+            <thead>
+              <tr>
+                <th>Title</th>
+                <th>Amount</th>
+                <th>Category</th>
+                <th>Date</th>
+                <th>Description</th>
+                <th class="text-end">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for expense in expenses %}
+                <tr>
+                  <td class="fw-semibold">{{ expense.title }}</td>
+                  <td>Rs. {{ expense.amount|floatformat:2 }}</td>
+                  <td>{{ expense.category }}</td>
+                  <td>{{ expense.date|date:"F j, Y" }}</td>
+                  <td class="text-muted">{{ expense.description|default:"-" }}</td>
+                  <td class="text-end">
+                    <a href="{% url 'edit_expense' expense.id %}" class="btn btn-sm btn-outline-primary">Edit</a>
+                    <form method="post" action="{% url 'delete_expense' expense.id %}" class="inline-form" onsubmit="return confirm('Delete this expense?');">
+                      {% csrf_token %}
+                      <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                    </form>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="text-center py-5">
+          <h5>No expenses yet</h5>
+          <p class="text-muted mb-3">Start by adding your first expense entry.</p>
+          <a href="{% url 'add_expense' %}" class="btn btn-primary">Create Expense</a>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="glass-panel p-3 p-md-4">
+      <h4 class="mb-3">Category Summary</h4>
+      {% if category_totals %}
+        <div class="d-grid gap-3">
+          {% for item in category_totals %}
+            <div class="border rounded-4 p-3">
+              <div class="d-flex align-items-center justify-content-between gap-3">
+                <span class="fw-semibold">{{ item.category }}</span>
+                <span class="text-muted">Rs. {{ item.total_amount|floatformat:2 }}</span>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="text-muted mb-0">Category totals will appear here after you add expenses.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+{{ category_chart_labels|json_script:"category-chart-labels" }}
+{{ category_chart_values|json_script:"category-chart-values" }}
+{{ monthly_chart_labels|json_script:"monthly-chart-labels" }}
+{{ monthly_chart_values|json_script:"monthly-chart-values" }}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+  (function () {
+    const categoryCanvas = document.getElementById('categoryBreakdownChart');
+    const monthlyCanvas = document.getElementById('monthlyTrendChart');
+    const categoryLabelsNode = document.getElementById('category-chart-labels');
+    const categoryValuesNode = document.getElementById('category-chart-values');
+    const monthlyLabelsNode = document.getElementById('monthly-chart-labels');
+    const monthlyValuesNode = document.getElementById('monthly-chart-values');
+
+    const categoryLabels = categoryLabelsNode ? JSON.parse(categoryLabelsNode.textContent) : [];
+    const categoryValues = categoryValuesNode ? JSON.parse(categoryValuesNode.textContent) : [];
+    const monthlyLabels = monthlyLabelsNode ? JSON.parse(monthlyLabelsNode.textContent) : [];
+    const monthlyValues = monthlyValuesNode ? JSON.parse(monthlyValuesNode.textContent) : [];
+
+    if (categoryCanvas && categoryLabels.length) {
+      new Chart(categoryCanvas, {
+        type: 'pie',
+        data: {
+          labels: categoryLabels,
+          datasets: [{
+            data: categoryValues,
+            backgroundColor: ['#0d6efd', '#20c997', '#fd7e14', '#dc3545', '#6f42c1']
+          }]
+        },
+        options: {
+          plugins: {
+            legend: {
+              position: 'bottom'
+            }
+          }
+        }
+      });
+    }
+
+    if (monthlyCanvas && monthlyLabels.length) {
+      new Chart(monthlyCanvas, {
+        type: 'bar',
+        data: {
+          labels: monthlyLabels,
+          datasets: [{
+            label: 'Expense Amount',
+            data: monthlyValues,
+            backgroundColor: '#20c997',
+            borderRadius: 10
+          }]
+        },
+        options: {
+          responsive: true,
+          scales: {
+            y: {
+              beginAtZero: true
+            }
+          },
+          plugins: {
+            legend: {
+              display: false
+            }
+          }
+        }
+      });
+    }
+  }());
+</script>
+{% endblock %}

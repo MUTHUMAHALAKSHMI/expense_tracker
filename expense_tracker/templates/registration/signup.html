@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-5">
+    <div class="glass-panel auth-card">
+      <div class="text-center mb-4">
+        <h2 class="mb-2">Create Account</h2>
+        <p class="text-muted mb-0">Sign up to keep your personal expense history private and organized.</p>
+      </div>
+
+      {% if form.errors %}
+        <div class="alert alert-danger" role="alert">
+          Please fix the highlighted signup details and try again.
+        </div>
+      {% endif %}
+
+      <form method="post" novalidate>
+        {% csrf_token %}
+
+        <div class="mb-3">
+          <label for="id_username" class="form-label">Username</label>
+          <input
+            type="text"
+            name="username"
+            maxlength="150"
+            autofocus
+            autocapitalize="none"
+            autocomplete="username"
+            class="form-control"
+            required
+            id="id_username"
+            value="{{ form.username.value|default:'' }}"
+          >
+        </div>
+
+        <div class="mb-3">
+          <label for="id_password1" class="form-label">Password</label>
+          <input
+            type="password"
+            name="password1"
+            autocomplete="new-password"
+            class="form-control"
+            required
+            id="id_password1"
+          >
+        </div>
+
+        <div class="mb-3">
+          <label for="id_password2" class="form-label">Confirm Password</label>
+          <input
+            type="password"
+            name="password2"
+            autocomplete="new-password"
+            class="form-control"
+            required
+            id="id_password2"
+          >
+        </div>
+
+        <button type="submit" class="btn btn-primary w-100 py-3">Sign Up</button>
+      </form>
+
+      <p class="mt-3 mb-0 text-center">
+        Already have an account?
+        <a href="{% url 'login' %}" class="text-decoration-none">Login here</a>
+      </p>
+    </div>
+  </div>
+</div>
+{% endblock %}
